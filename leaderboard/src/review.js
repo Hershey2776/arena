@@ -8,7 +8,7 @@ export function reviewData(boards, manifest) {
   for (const h of manifest.harnesses) {
     for (const run of h.runs) {
       if (run.excluded) {
-        unranked.push({ sources: [run.pr], harness: h.label, status: "Superseded", reason: run.excluded });
+        unranked.push({ sources: [run.pr], harness: h.label, status: "Superseded", reason: run.excluded, flags: run.flags });
         continue;
       }
       const board = boards.find((b) => b.model === run.model);
