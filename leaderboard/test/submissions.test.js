@@ -455,7 +455,28 @@ test("AReaL-Harness keeps the first Harbor grades and complete usage separate by
   }
 });
 
-test("December 26 scores include only the current submission for each model", () => {
+test("Emptiness keeps the grades and times for seven trials with incomplete usage on DeepSeek 1214", () => {
+  const models = all.filter((b) => b.harnesses.some((h) => h.id === "emptiness")).map((b) => b.model);
+  assert.deepEqual(models, ["deepseek-v4.1-flash-1214"]);
+  const { run, score, raw } = reviewData(all, manifest).groups.flatMap((g) => g.rows).find((r) => r.run.pr.endsWith("/135"));
+  assert.equal(run.model, models[0]);
+  assert.equal(new Set(run.incompleteUsage).size, 7);
+  assert.deepEqual([raw, score.successful, score.scored, score.priced], [90, 90, 100, 93]);
+  const at = Object.fromEntries(TRIAL_FIELDS.map((field, i) => [field, i]));
+  const rows = data.trials.filter((t) => t[at.harness] === score.order);
+  const missing = rows.filter((t) => t[at.cost_usd] === null);
+  assert.equal(missing.length, 7);
+  assert.equal(missing.filter((t) => t[at.outcome] === PASS).length, 6);
+  assert.ok(missing.every((t) => t[at.input_tokens] === null && t[at.cached_tokens] === null && t[at.run_seconds] > 0));
+  const priced = rows.filter((t) => t[at.cost_usd] !== null);
+  assert.equal(new Set(priced.map((t) => t[at.task])).size, 25);
+  const sum = (list, field) => list.reduce((total, t) => total + t[at[field]], 0);
+  assert.deepEqual([sum(priced, "input_tokens"), sum(priced, "cached_tokens"), sum(rows, "run_seconds")],
+    [51315465, 49967348, 22860]);
+  assert.equal(score.cost_per_pass.toFixed(4), "0.0183");
+});
+
+test("December 27 scores include only the current submission for each model", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const current = Object.fromEntries(groups.flatMap((g) => g.rows).filter((r) => +r.run.pr.split("/").at(-1) > 75)
     .map((r) => [r.run.pr.split("/").at(-1), [r.score.successful, r.score.scored]]));
@@ -468,7 +489,7 @@ test("December 26 scores include only the current submission for each model", ()
     104: [83, 100], 106: [93, 99], 107: [95, 99], 108: [93, 100], 110: [83, 100], 111: [88, 100], 114: [92, 100],
     112: [98, 100], 115: [22, 25], 119: [24, 25], 120: [91, 100],
     123: [95, 100], 124: [85, 100], 125: [94, 100], 126: [92, 100], 127: [90, 100], 128: [93, 100], 129: [70, 100],
-    131: [93, 100], 132: [95, 100], 134: [89, 100],
+    131: [93, 100], 132: [95, 100], 134: [89, 100], 135: [90, 100],
   });
   for (const [status, ids] of Object.entries({
     Superseded: [33, 40, 54, 56, 86, 87, 88, 89, 96, 103, 116, 117, 118], Withdrawn: [65, 77], Closed: [101, 113, 121],
@@ -481,11 +502,11 @@ test("December 26 scores include only the current submission for each model", ()
   assert.equal(reviewHTML(all, manifest, "../").match(/Second model/g)?.length, 3);
 });
 
-test("review accounts for every submission through #134 once, matching per-model verifier and adjusted counts", () => {
+test("review accounts for every submission through #135 once, matching per-model verifier and adjusted counts", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const rows = groups.flatMap((g) => g.rows);
   const links = [...rows.map((r) => r.run.pr), ...unranked.flatMap((r) => r.sources)];
-  const last = 134;
+  const last = 135;
   const ids = links.map((link) => Number(link.split("/").at(-1))).filter((n) => n <= last);
   const other = [23, 42, 55, 61, 66, 67, 68, 71, 75, 105, 109, 122, 130];
   assert.deepEqual(ids.sort((a, b) => a - b), Array.from({ length: last }, (_, i) => i + 1).filter((i) => !other.includes(i)));
