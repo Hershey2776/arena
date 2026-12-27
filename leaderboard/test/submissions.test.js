@@ -124,7 +124,7 @@ test("the two DeepSeek releases stay separate and use the reviewed jobs", () => 
     const h = entries(m).find((h) => h.id === id);
     return [h.successful, h.scored];
   };
-  assert.deepEqual(counts(latest, "tunc-cli"), [96, 99]);
+  assert.deepEqual(counts(latest, "tunc-cli"), [98, 100]);
   assert.deepEqual(counts(latest, "pawch-agent"), [92, 100]);
   assert.equal(entries(latest).find((h) => h.id === "pawch-agent").priced, 99);
   assert.deepEqual(counts(latest, "angelx"), [91, 100]);
@@ -134,7 +134,7 @@ test("the two DeepSeek releases stay separate and use the reviewed jobs", () => 
   assert.deepEqual(counts(prior, "hya"), [91, 100]);
   assert.deepEqual(counts("all", "hya"), [450, 498]);
   assert.deepEqual(counts(prior, "tunc-cli"), [98, 100]);
-  assert.deepEqual(counts("all", "tunc-cli"), [465, 499]);
+  assert.deepEqual(counts("all", "tunc-cli"), [469, 500]);
   assert.deepEqual(counts(prior, "dwoagent"), [92, 100]);
   assert.ok(!entries(latest).some((h) => h.id === "dwoagent"));
   assert.deepEqual(counts(prior, "flywork"), [90, 100]);
@@ -476,6 +476,30 @@ test("Emptiness keeps the grades and times for seven trials with incomplete usag
   assert.equal(score.cost_per_pass.toFixed(4), "0.0183");
 });
 
+test("Tunc CLI replaces two jobs and scores the two searches in one Caffe trial as one failure", () => {
+  const runs = reviewData(all, manifest).groups.flatMap((g) => g.rows).filter((r) => r.h.id === "tunc-cli");
+  const current = runs.filter((r) => r.run.version === "0.7.26");
+  assert.equal(runs.length, 6);
+  assert.equal(current.length, 2);
+  const at = Object.fromEntries(TRIAL_FIELDS.map((field, i) => [field, i]));
+  for (const [pr, model, raw, adjusted, usage] of [
+    [136, "glm-5.3-flash", 96, 95, [79839834, 72762624, 32665, "5.1541"]],
+    [137, "deepseek-v4.1-flash-1214", 98, 98, [90171441, 86907648, 33192, "2.6984"]],
+  ]) {
+    const row = current.find((r) => r.run.pr.endsWith("/" + pr));
+    assert.equal(row.run.model, model);
+    const { score, flags } = row;
+    assert.deepEqual([row.raw, score.successful, score.scored, score.priced], [raw, adjusted, 100, 100]);
+    assert.deepEqual(flags.map((f) => [f.trial, f.task, f.flag]), pr === 136
+      ? [["febbb768-3021-44f4-8416-172eaaa99feb", "caffe-cifar-10", 1]] : []);
+    const rows = data.trials.filter((t) => t[at.harness] === score.order && data.models[t[at.model]].id === model);
+    const sum = (field) => rows.reduce((total, t) => total + t[at[field]], 0);
+    assert.deepEqual([sum("input_tokens"), sum("cached_tokens"), sum("run_seconds"), sum("cost_usd").toFixed(4)], usage);
+  }
+  const html = reviewHTML(all, manifest, "../");
+  for (const n of [73, 98]) assert.ok(html.includes(`<tr id="run-${n}">`));
+});
+
 test("December 27 scores include only the current submission for each model", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const current = Object.fromEntries(groups.flatMap((g) => g.rows).filter((r) => +r.run.pr.split("/").at(-1) > 75)
@@ -485,14 +509,14 @@ test("December 27 scores include only the current submission for each model", ()
     82: [92, 100], 83: [91, 100],
     84: [90, 100], 85: [82, 100],
     90: [92, 100], 91: [93, 99], 92: [84, 100], 93: [97, 99], 94: [89, 100],
-    95: [89, 100], 97: [91, 100], 98: [91, 99], 99: [96, 100], 100: [89, 100], 102: [98, 100],
+    95: [89, 100], 97: [91, 100], 99: [96, 100], 100: [89, 100], 102: [98, 100],
     104: [83, 100], 106: [93, 99], 107: [95, 99], 108: [93, 100], 110: [83, 100], 111: [88, 100], 114: [92, 100],
     112: [98, 100], 115: [22, 25], 119: [24, 25], 120: [91, 100],
     123: [95, 100], 124: [85, 100], 125: [94, 100], 126: [92, 100], 127: [90, 100], 128: [93, 100], 129: [70, 100],
-    131: [93, 100], 132: [95, 100], 134: [89, 100], 135: [90, 100],
+    131: [93, 100], 132: [95, 100], 134: [89, 100], 135: [90, 100], 136: [95, 100], 137: [98, 100],
   });
   for (const [status, ids] of Object.entries({
-    Superseded: [33, 40, 54, 56, 86, 87, 88, 89, 96, 103, 116, 117, 118], Withdrawn: [65, 77], Closed: [101, 113, 121],
+    Superseded: [33, 40, 54, 56, 73, 86, 87, 88, 89, 96, 98, 103, 116, 117, 118], Withdrawn: [65, 77], Closed: [101, 113, 121],
   })) {
     for (const n of ids) assert.equal(unranked.find((r) => r.sources.some((s) => s.endsWith("/" + n)))?.status, status);
   }
@@ -502,11 +526,11 @@ test("December 27 scores include only the current submission for each model", ()
   assert.equal(reviewHTML(all, manifest, "../").match(/Second model/g)?.length, 3);
 });
 
-test("review accounts for every submission through #135 once, matching per-model verifier and adjusted counts", () => {
+test("review accounts for every submission through #137 once, matching per-model verifier and adjusted counts", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const rows = groups.flatMap((g) => g.rows);
   const links = [...rows.map((r) => r.run.pr), ...unranked.flatMap((r) => r.sources)];
-  const last = 135;
+  const last = 137;
   const ids = links.map((link) => Number(link.split("/").at(-1))).filter((n) => n <= last);
   const other = [23, 42, 55, 61, 66, 67, 68, 71, 75, 105, 109, 122, 130];
   assert.deepEqual(ids.sort((a, b) => a - b), Array.from({ length: last }, (_, i) => i + 1).filter((i) => !other.includes(i)));
