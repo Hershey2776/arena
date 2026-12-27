@@ -81,12 +81,16 @@ test("retries keep the first graded rollout, including its time and usage", () =
   assert.equal(firstGraded(passed).error_type, "AgentTimeoutError");
 });
 
-test("withdrawn PR #69 appears only in the unranked list", () => {
-  const pr = "https://github.com/frontier-harness-eval/arena/pull/69";
-  const entry = reviewData(all, manifest).unranked.find((r) => r.sources.includes(pr));
-  assert.equal(entry?.status, "Withdrawn");
-  assert.match(entry.reason, /1214/);
-  assert.ok(!data.harnesses.some((h) => h.submissions?.some((s) => s.pr === pr)));
+test("withdrawn PR #69 and issue #133 appear only in the unranked list", () => {
+  const { unranked } = reviewData(all, manifest);
+  for (const path of ["pull/69", "issues/133"]) {
+    const source = "https://github.com/frontier-harness-eval/arena/" + path;
+    const entry = unranked.find((r) => r.sources.includes(source));
+    assert.equal(entry?.status, "Withdrawn");
+    assert.ok(!data.harnesses.some((h) => h.submissions?.some((s) => s.pr === source)));
+    if (path === "pull/69") assert.match(entry.reason, /1214/);
+    else assert.match(entry.harness, /Lix CLI.*1214/);
+  }
 });
 
 test("Runta pagination follows cursors and rejects repeated or missing trials", async () => {
@@ -468,7 +472,6 @@ test("December 26 scores include only the current submission for each model", ()
   });
   for (const [status, ids] of Object.entries({
     Superseded: [33, 40, 54, 56, 86, 87, 88, 89, 96, 103, 116, 117, 118], Withdrawn: [65, 77], Closed: [101, 113, 121],
-    Pending: [133],
   })) {
     for (const n of ids) assert.equal(unranked.find((r) => r.sources.some((s) => s.endsWith("/" + n)))?.status, status);
   }
