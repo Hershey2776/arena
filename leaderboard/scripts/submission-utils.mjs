@@ -16,6 +16,21 @@ export function jobConfig(payload) {
 
 export const attemptCount = (config) => config.n_attempts ?? config.n_samples;
 
+/* Harbor's CLI totals can omit completed requests before a stream retry.
+   Use the full request_audit from the trial's result.json once, including retries. */
+export function auditedUsage(trial, audit) {
+  const { known_input: input_tokens, known_cache: cache_tokens, known_output: output_tokens } = audit;
+  const valid = (n) => Number.isSafeInteger(n) && n >= 0;
+  if (audit.complete !== true || audit.cache_complete !== true || audit.unresolved !== 0 ||
+      !valid(audit.completed) || !audit.completed || audit.completed !== audit.total_requests ||
+      ![input_tokens, cache_tokens, output_tokens].every(valid) || cache_tokens > input_tokens ||
+      cache_tokens < trial.cache_tokens || input_tokens - cache_tokens < trial.input_tokens - trial.cache_tokens ||
+      output_tokens < trial.output_tokens) {
+    throw new Error(`Invalid request audit for ${trial.id}`);
+  }
+  return { input_tokens, cache_tokens, output_tokens };
+}
+
 /* Some Runta adapters leave all three usage fields empty in result.json.
    ATIF includes cache reads in prompt tokens. Flywork's event log separates them. */
 export function agentUsage(trajectory, model) {

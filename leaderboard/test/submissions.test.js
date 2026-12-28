@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { agentUsage, attemptCount, codeGraffUsage, firstGraded, flyworkUsage, jobConfig, liteTrials, lyraUsage, runtaTrials } from "../scripts/submission-utils.mjs";
+import { agentUsage, attemptCount, auditedUsage, codeGraffUsage, firstGraded, flyworkUsage, jobConfig, liteTrials, lyraUsage, runtaTrials } from "../scripts/submission-utils.mjs";
 import { boards, INFRA, LITE, PASS, TIMEOUT, TRIAL_FIELDS } from "../src/lite.js";
 import { pct, rankValue, usd } from "../src/format.js";
 import { methodRows } from "../src/method.js";
@@ -426,24 +426,49 @@ test("Flywork Muse keeps two first grades and scores the second model call as ze
   assert.ok(first.some((t) => t.id === flags[0].trial && t.task_name.endsWith("/code-from-image") && t.reward === 1));
 });
 
+test("request audits count stream retries once and reject incomplete or reduced totals", () => {
+  const run = manifest.harnesses.find((h) => h.id === "areal-harness").runs.find((r) => r.pr.endsWith("/138"));
+  const id = "ab0dad4c-3370-46d3-a7ff-880e2727f849";
+  const trial = { id, input_tokens: 5584077, cache_tokens: 4871424, output_tokens: 129382 };
+  const audit = run.requestAudits[id];
+  assert.deepEqual(auditedUsage(trial, audit), { input_tokens: 6628075, cache_tokens: 5786112, output_tokens: 207125 });
+  for (const change of [{ completed: 84 }, { complete: false }, { unresolved: 1 }, { cache_complete: false },
+    { known_input: 6100000 }, { known_cache: 7000000 }, { known_cache: -1 }, { known_output: 0 }]) {
+    assert.throws(() => auditedUsage(trial, { ...audit, ...change }), /Invalid request audit/);
+  }
+});
+
 test("AReaL-Harness keeps the first Harbor grades and complete usage separate by model", () => {
   const runs = reviewData(all, manifest).groups.flatMap((g) => g.rows).filter((r) => r.h.id === "areal-harness");
   const models = all.filter((b) => b.harnesses.some((h) => h.id === "areal-harness")).map((b) => b.model);
-  assert.deepEqual(models.sort(), ["deepseek-v4.1-flash-1214", "kimi-k3"]);
+  assert.deepEqual(models.sort(), ["deepseek-v4.1-flash-1017", "deepseek-v4.1-flash-1214", "kimi-k3"]);
   const at = Object.fromEntries(TRIAL_FIELDS.map((field, i) => [field, i]));
-  for (const { model, issue, total, passes, timeouts, usage } of [
+  for (const { model, issue, total, passes, timeouts, usage, priced = 100 } of [
     { model: "kimi-k3", issue: 131, total: 93, timeouts: ["pytorch-model-cli"],
       passes: { "pytorch-model-cli": 3, "portfolio-optimization": 3, "dna-insert": 2, "video-processing": 1 },
       usage: [35302292, 30048256, 25119, "44.1814"] },
     { model: "deepseek-v4.1-flash-1214", issue: 132, total: 95, timeouts: [],
       passes: { "pytorch-model-cli": 1, "portfolio-optimization": 3, "chess-best-move": 3 },
       usage: [70433051, 53765376, 31516, "7.8494"] },
+    { model: "deepseek-v4.1-flash-1017", issue: 138, total: 89, priced: 92,
+      timeouts: [...Array(3).fill("model-extraction-relu-logits"), "pytorch-model-cli", "tune-mjcf"],
+      passes: { "dna-insert": 3, "large-scale-text-editing": 3, "model-extraction-relu-logits": 1,
+        "pytorch-model-cli": 0, "tune-mjcf": 3, "video-processing": 3 },
+      usage: [122685267, 106933248, 65138, "9.2346"] },
   ]) {
     const { run, score, raw, flags } = runs.find((r) => r.run.pr.endsWith("/" + issue));
     assert.equal(run.model, model);
     if (issue === 132) assert.deepEqual([run.price.input, run.price.cached_input, run.price.output], [0.3, 0.006, 1.2]);
-    assert.deepEqual([raw, score.successful, score.scored, score.priced, flags.length], [total, total, 100, 100, 0]);
+    assert.deepEqual([raw, score.successful, score.scored, score.priced, flags.length], [total, total, 100, priced, 0]);
     const rows = data.trials.filter((t) => t[at.harness] === score.order && data.models[t[at.model]].id === model);
+    if (issue === 138) {
+      assert.equal(run.incompleteUsage.length, 8);
+      assert.ok(run.incompleteUsage.includes("584ccb48-20db-4fa3-8297-e58a9ebf9a3f"));
+      assert.equal(score.cost_per_task.toFixed(6), "0.102242");
+      const trial = (name, attempt) => rows.find((t) => data.tasks[t[at.task]] === name && t[at.attempt] === attempt);
+      assert.equal(trial("sqlite-with-gcov", 4)[at.cost_usd], null);
+      assert.equal(trial("video-processing", 4)[at.cost_usd], 0.5416);
+    }
     for (const [i, task] of data.tasks.entries()) {
       const trials = rows.filter((t) => t[at.task] === i);
       assert.deepEqual(trials.map((t) => t[at.attempt]), [1, 2, 3, 4], task);
@@ -500,7 +525,7 @@ test("Tunc CLI replaces two jobs and scores the two searches in one Caffe trial 
   for (const n of [73, 98]) assert.ok(html.includes(`<tr id="run-${n}">`));
 });
 
-test("December 27 scores include only the current submission for each model", () => {
+test("December 28 scores include only the current submission for each model", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const current = Object.fromEntries(groups.flatMap((g) => g.rows).filter((r) => +r.run.pr.split("/").at(-1) > 75)
     .map((r) => [r.run.pr.split("/").at(-1), [r.score.successful, r.score.scored]]));
@@ -513,7 +538,7 @@ test("December 27 scores include only the current submission for each model", ()
     104: [83, 100], 106: [93, 99], 107: [95, 99], 108: [93, 100], 110: [83, 100], 111: [88, 100], 114: [92, 100],
     112: [98, 100], 115: [22, 25], 119: [24, 25], 120: [91, 100],
     123: [95, 100], 124: [85, 100], 125: [94, 100], 126: [92, 100], 127: [90, 100], 128: [93, 100], 129: [70, 100],
-    131: [93, 100], 132: [95, 100], 134: [89, 100], 135: [90, 100], 136: [95, 100], 137: [98, 100],
+    131: [93, 100], 132: [95, 100], 134: [89, 100], 135: [90, 100], 136: [95, 100], 137: [98, 100], 138: [89, 100],
   });
   for (const [status, ids] of Object.entries({
     Superseded: [33, 40, 54, 56, 73, 86, 87, 88, 89, 96, 98, 103, 116, 117, 118], Withdrawn: [65, 77], Closed: [101, 113, 121],
@@ -526,11 +551,11 @@ test("December 27 scores include only the current submission for each model", ()
   assert.equal(reviewHTML(all, manifest, "../").match(/Second model/g)?.length, 3);
 });
 
-test("review accounts for every submission through #137 once, matching per-model verifier and adjusted counts", () => {
+test("review accounts for every submission through #138 once, matching per-model verifier and adjusted counts", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const rows = groups.flatMap((g) => g.rows);
   const links = [...rows.map((r) => r.run.pr), ...unranked.flatMap((r) => r.sources)];
-  const last = 137;
+  const last = 138;
   const ids = links.map((link) => Number(link.split("/").at(-1))).filter((n) => n <= last);
   const other = [23, 42, 55, 61, 66, 67, 68, 71, 75, 105, 109, 122, 130];
   assert.deepEqual(ids.sort((a, b) => a - b), Array.from({ length: last }, (_, i) => i + 1).filter((i) => !other.includes(i)));

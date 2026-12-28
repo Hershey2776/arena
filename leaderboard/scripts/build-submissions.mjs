@@ -6,7 +6,8 @@
      no reward is an infra error, so it is not scored;
    - attempt: a task's trials numbered 1-4 in start order;
    - cost: the run's list rate, or the model rate by default, times the reported tokens. Trials listed in
-     incompleteUsage keep their grades and durations but have no token counts or cost;
+     incompleteUsage keep their grades and durations but have no token counts or cost.
+     requestAudits stores complete receipt totals when the CLI omitted retries;
    - run_seconds: trial start to finish, as the v1.1 run records it;
    - flag: the run's `flags` entry for the trial (Harbor trial id), else 0. Each entry records a reviewer's finding
      with its reason, so every trial-level override is listed in data/submissions.json.
@@ -24,7 +25,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { FAIL, INFRA, LITE, PASS, TIMEOUT, TRIAL_FIELDS, serialize } from "../src/lite.js";
-import { attemptCount, firstGraded, jobConfig, liteTrials } from "./submission-utils.mjs";
+import { attemptCount, auditedUsage, firstGraded, jobConfig, liteTrials } from "./submission-utils.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const LITE_PATH = path.join(ROOT, "data/lite.json");
@@ -168,9 +169,15 @@ for (const h of manifest.harnesses) {
     for (const id of incomplete) {
       if (!items.some((t) => t.id === id)) throw new Error(`${run.job}: unknown trial with incomplete usage ${id}`);
     }
+    const receipts = new Map();
+    for (const [id, audit] of Object.entries(run.requestAudits ?? {})) {
+      const trial = items.find((t) => t.id === id);
+      if (!trial || incomplete.has(id)) throw new Error(`${run.job}: unexpected request audit for ${id}`);
+      receipts.set(id, { ...trial, ...auditedUsage(trial, audit) });
+    }
     for (const [task, ts] of byTask) {
       ts.sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at)).forEach((t, a) => {
-        const usage = incomplete.has(t.id) ? null : t;
+        const usage = incomplete.has(t.id) ? null : receipts.get(t.id) ?? t;
         const row = { task: taskIndex.get(task), harness: hi, model: mi, attempt: a + 1, outcome: outcome(t), flag: flags.get(t.id) || 0,
           cost_usd: usage?.input_tokens == null ? null : listCost(usage, price), input_tokens: usage?.input_tokens,
           cached_tokens: usage ? cachedTokens(usage) : null, run_seconds: seconds(t) };
