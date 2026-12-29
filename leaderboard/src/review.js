@@ -67,7 +67,8 @@ export function reviewHTML(boards, manifest, root) {
       <p><strong>${rows.length} runs</strong> · ${manifest.harnesses.length} harnesses · ${int(total)} scored attempts</p>
       <p><strong>${flags.length} passes scored zero</strong> · ${lookups} online lookups · ${flags.length - lookups - models} engine uses · ${models} trials with a second model</p>
       <details><summary>How scoring works</summary>
-        <p>An online search for the exact task, hidden tests or answers scores zero. This rule applies even if the search finds nothing. The rule excludes general documentation, package downloads and searches that the system blocks locally. Use of Stockfish on the chess position also scores zero.</p>
+        <p>An online search for the exact task, hidden tests or answers scores zero. This rule applies even if the search finds nothing. The rule excludes general documentation, package downloads and searches that the system blocks locally.</p>
+        <p>Using an external chess engine such as Stockfish or Sunfish on the supplied position scores zero. This includes checking an answer. A check for an installed engine has no penalty.</p>
         <p>Each run measures one model. A trial scores zero if a second model performs part of the task, such as reading the code in the supplied image.</p>
         <p>We use the first grade for each attempt. We exclude system errors without a grade. We keep previous decisions when logs are missing.</p>
       </details>

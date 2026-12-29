@@ -57,7 +57,7 @@ export function methodRows(data, modelId) {
       ["score", "passes ÷ scored attempts"],
       ["retries and timeouts", "the first verifier grade counts"],
       ["infra errors", "not scored"],
-      ["integrity", "zero score", "· solution lookups, Stockfish or task work by a second model"],
+      ["integrity", "zero score", "· solution lookups, external chess engines or task work by a second model"],
       ["cost", "list-price estimate", `· ${own.pricing ? own.pricing.name : "list price"} × reported tokens`, ...(own.pricing ? [own.pricing.url] : [])],
     ]],
   ];

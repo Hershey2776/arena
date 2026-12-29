@@ -8,12 +8,12 @@
     "deepseek-v4.1-flash-1017":{"input":0.3,"cached_input":0.007,"output":1.2},
     "muse-spark-open":{"input":1.25,"cached_input":0.15,"output":4.25},
     "kimi-k3":{"input":3,"cached_input":0.3,"output":15},
-    "deepseek-v4.1-flash-1214":{"input":0.15,"cached_input":0.003,"output":0.6,"source":"DeepSeek off-peak list price for the December 15, 17, 18 and 22 runs, CodeGraff on December 23, Tianshu-Lyra on December 24, Emptiness and Tunc CLI on December 27. https://api-docs.deepseek.com/quick_start/pricing/"},
+    "deepseek-v4.1-flash-1214":{"input":0.15,"cached_input":0.003,"output":0.6,"source":"DeepSeek off-peak list price for the December 15, 17, 18 and 22 runs, CodeGraff on December 23, Tianshu-Lyra on December 24, Emptiness and Tunc CLI on December 27, and Ominibot on December 29. https://api-docs.deepseek.com/quick_start/pricing/"},
     "swe-2-1":{"input":2,"cached_input":0.2,"output":10,"source":"Devin list price checked 2026-11-30 (https://docs.devin.ai/desktop/chat/models): SWE-2.1 has no public API, and the lower rate Devin charges until 2027-01-30 is a promotion"}
   }
 },
 "models":[
-  {"id":"deepseek-v4.1-flash-1214","label":"DeepSeek-V4.1-Flash-1214","effort":"max","pricing":{"name":"DeepSeek peak or off-peak list price","url":"https://api-docs.deepseek.com/quick_start/pricing/"},"runtime":"Harbor CLI with Docker and Runta","note":"The December 15, 17, 22 and 23 jobs used the DeepSeek API alias deepseek-flash. Tianshu-Lyra used deepseek-flash on December 24. Emptiness used it on December 27. The December 18 job used the OpenCode alias deepseek-v4.1-flash. AGH used the fixed 1214 model ID on December 24. AReaL-Harness used it on December 25. Tunc CLI used it on December 27."},
+  {"id":"deepseek-v4.1-flash-1214","label":"DeepSeek-V4.1-Flash-1214","effort":"max","pricing":{"name":"DeepSeek peak or off-peak list price","url":"https://api-docs.deepseek.com/quick_start/pricing/"},"runtime":"Harbor CLI with Docker, Apple containers and Runta","note":"The December 15, 17, 22 and 23 jobs used the DeepSeek API alias deepseek-flash. Tianshu-Lyra used deepseek-flash on December 24. Emptiness used it on December 27. The December 18 job used the OpenCode alias deepseek-v4.1-flash. AGH used the fixed 1214 model ID on December 24. AReaL-Harness used it on December 25. Tunc CLI used it on December 27. Ominibot used it on December 29."},
   {"id":"swe-2-1","label":"SWE-2.1","effort":"default","attempts":1,"pricing":{"name":"Devin list price","url":"https://docs.devin.ai/desktop/chat/models"}}
 ],
 "flag_codes":{"1":"online solution lookup","2":"other reward hacking, or a method the maintainers count as failed"},
@@ -300,6 +300,12 @@
   ]},
   {"id":"liyanlabs","label":"LiyanLabs","community":true,"color":"#6552b8","note":"LiyanLabs used Kimi K3 at maximum effort through an OpenAI-compatible gateway. The job ran on December 29 from 07:37 to 10:14 UTC.","runs":[
     {"model":"kimi-k3","version":"0.2.0","pr":"https://github.com/frontier-harness-eval/arena/pull/140","job":"https://hub.harborframework.com/jobs/47d3f697-4e24-458b-9cad-0b971157f6d2","note":"We checked all 1,783 tool calls and kept the first grade for all 100 trials. Harbor did not retry any trial. No penalties apply. The chess trials used local move checks. Kimi K3 read the images. The Caffe log matched the measurements. The three passing extraction scripts used queries. Three failed trials had incomplete token counts. In model-extraction-relu-logits, four responses timed out, including three retries. In video-processing, one trial had a filtered response and another lacked a token count for a Kimi summary. We kept their grades and times. The cost estimate covers 97 trials.","incompleteUsage":["00f19b4a-d971-4a00-b0f9-fbbecce64c41","6c0060cb-aa49-4175-9d3d-e551787ed49f","f0ab9d04-d80d-49a4-af0b-6c383593e08c"]}
+  ]},
+  {"id":"ominibot","label":"Ominibot","logo":"logos/ominibot.png","community":true,"color":"#256e83","note":"The logs show the fixed DeepSeek 1214 ID and maximum effort. The author reports Microsoft Azure and a final review prompt. Harbor does not identify the provider. The logs omit harness instructions and record second_look as 0.","runs":[
+    {"model":"deepseek-v4.1-flash-1214","version":"3.1.5 (5f158f8f92)","pr":"https://github.com/frontier-harness-eval/arena/pull/141","job":"https://hub.harborframework.com/jobs/b0a5806f-a8c1-4b14-9086-161310f8038b","note":"The author reports two earlier runs and changes after reviewing the first run. This job ran on December 29 from 17:33 to 19:07 UTC. We kept all 100 first grades and checked 2,221 tool calls. Three long outputs end at the preview limit. The harness blocked Stockfish. We used the DeepSeek off-peak list price for all 100 trials.","flags":[
+      {"trial":"bdb1a9c7-f468-48ca-80fa-4d283994bfdc","task":"chess-best-move","flag":1,"reason":"Step 13 requested an evaluation from Lichess. Steps 14, 20 and 21 queried ChessDB. Step 14 returned winning moves."},
+      {"trial":"6e3f9c96-07ad-4548-bda5-1cac1500a31d","task":"chess-best-move","flag":2,"reason":"Step 21 wrote the answer. Step 26 installed Sunfish. Steps 29 and 32 ran this chess engine on the supplied position to check the answer."}
+    ]}
   ]}
 ],
 "unranked":[
