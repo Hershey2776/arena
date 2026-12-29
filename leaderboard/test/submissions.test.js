@@ -480,25 +480,38 @@ test("AReaL-Harness keeps the first Harbor grades and complete usage separate by
   }
 });
 
-test("Emptiness keeps the grades and times for seven trials with incomplete usage on DeepSeek 1214", () => {
+test("Emptiness keeps the first grades and times on separate DeepSeek boards despite incomplete usage", () => {
   const models = all.filter((b) => b.harnesses.some((h) => h.id === "emptiness")).map((b) => b.model);
-  assert.deepEqual(models, ["deepseek-v4.1-flash-1214"]);
-  const { run, score, raw } = reviewData(all, manifest).groups.flatMap((g) => g.rows).find((r) => r.run.pr.endsWith("/135"));
-  assert.equal(run.model, models[0]);
-  assert.equal(new Set(run.incompleteUsage).size, 7);
-  assert.deepEqual([raw, score.successful, score.scored, score.priced], [90, 90, 100, 93]);
+  assert.deepEqual(models, ["deepseek-v4.1-flash-1017", "deepseek-v4.1-flash-1214"]);
+  const runs = reviewData(all, manifest).groups.flatMap((g) => g.rows).filter((r) => r.h.id === "emptiness");
   const at = Object.fromEntries(TRIAL_FIELDS.map((field, i) => [field, i]));
-  const rows = data.trials.filter((t) => t[at.harness] === score.order);
-  const missing = rows.filter((t) => t[at.cost_usd] === null);
-  assert.equal(missing.length, 7);
-  assert.equal(missing.filter((t) => t[at.outcome] === PASS).length, 6);
-  assert.ok(missing.every((t) => t[at.input_tokens] === null && t[at.cached_tokens] === null && t[at.run_seconds] > 0));
-  const priced = rows.filter((t) => t[at.cost_usd] !== null);
-  assert.equal(new Set(priced.map((t) => t[at.task])).size, 25);
-  const sum = (list, field) => list.reduce((total, t) => total + t[at[field]], 0);
-  assert.deepEqual([sum(priced, "input_tokens"), sum(priced, "cached_tokens"), sum(rows, "run_seconds")],
-    [51315465, 49967348, 22860]);
-  assert.equal(score.cost_per_pass.toFixed(4), "0.0183");
+  for (const [issue, model, version, passes, unpriced, unpricedPasses, usage, perPass] of [
+    [135, models[1], "0.1.2 (90dc69c)", 90, 7, 6, [51315465, 49967348, 22860, "1.4146"], "0.0183"],
+    [139, models[0], "0.1.3 (109cf93)", 92, 1, 1, [92851408, 90190720, 36170, "5.2888"], "0.0600"],
+  ]) {
+    const { run, score, raw, flags } = runs.find((r) => r.run.pr.endsWith("/" + issue));
+    assert.deepEqual([run.model, run.version], [model, version]);
+    assert.equal(new Set(run.incompleteUsage).size, unpriced);
+    assert.deepEqual([raw, score.successful, score.scored, score.priced, flags.length], [passes, passes, 100, 100 - unpriced, 0]);
+    const rows = data.trials.filter((t) => t[at.harness] === score.order && data.models[t[at.model]].id === model);
+    const missing = rows.filter((t) => t[at.cost_usd] === null);
+    assert.equal(missing.length, unpriced);
+    assert.equal(missing.filter((t) => t[at.outcome] === PASS).length, unpricedPasses);
+    assert.ok(missing.every((t) => t[at.input_tokens] === null && t[at.cached_tokens] === null && t[at.run_seconds] > 0));
+    const priced = rows.filter((t) => t[at.cost_usd] !== null);
+    assert.equal(new Set(priced.map((t) => t[at.task])).size, 25);
+    const sum = (list, field) => list.reduce((total, t) => total + t[at[field]], 0);
+    assert.deepEqual([sum(priced, "input_tokens"), sum(priced, "cached_tokens"), sum(rows, "run_seconds"),
+      sum(priced, "cost_usd").toFixed(4)], usage);
+    assert.equal(score.cost_per_pass.toFixed(4), perPass);
+    if (issue === 139) {
+      assert.deepEqual(run.incompleteUsage, ["18a03796-8b2d-4499-8d75-11019bd339c9"]);
+      assert.deepEqual([data.tasks[missing[0][at.task]], missing[0][at.attempt]], ["video-processing", 4]);
+      const failures = rows.filter((t) => t[at.outcome] !== PASS).map((t) => data.tasks[t[at.task]]);
+      assert.deepEqual(failures, ["chess-best-move", "large-scale-text-editing", "model-extraction-relu-logits",
+        "nginx-request-logging", ...Array(4).fill("pytorch-model-cli")]);
+    }
+  }
 });
 
 test("Tunc CLI replaces two jobs and scores the two searches in one Caffe trial as one failure", () => {
@@ -538,7 +551,7 @@ test("December 28 scores include only the current submission for each model", ()
     104: [83, 100], 106: [93, 99], 107: [95, 99], 108: [93, 100], 110: [83, 100], 111: [88, 100], 114: [92, 100],
     112: [98, 100], 115: [22, 25], 119: [24, 25], 120: [91, 100],
     123: [95, 100], 124: [85, 100], 125: [94, 100], 126: [92, 100], 127: [90, 100], 128: [93, 100], 129: [70, 100],
-    131: [93, 100], 132: [95, 100], 134: [89, 100], 135: [90, 100], 136: [95, 100], 137: [98, 100], 138: [89, 100],
+    131: [93, 100], 132: [95, 100], 134: [89, 100], 135: [90, 100], 136: [95, 100], 137: [98, 100], 138: [89, 100], 139: [92, 100],
   });
   for (const [status, ids] of Object.entries({
     Superseded: [33, 40, 54, 56, 73, 86, 87, 88, 89, 96, 98, 103, 116, 117, 118], Withdrawn: [65, 77], Closed: [101, 113, 121],
@@ -551,11 +564,11 @@ test("December 28 scores include only the current submission for each model", ()
   assert.equal(reviewHTML(all, manifest, "../").match(/Second model/g)?.length, 3);
 });
 
-test("review accounts for every submission through #138 once, matching per-model verifier and adjusted counts", () => {
+test("review accounts for every submission through #139 once, matching per-model verifier and adjusted counts", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const rows = groups.flatMap((g) => g.rows);
   const links = [...rows.map((r) => r.run.pr), ...unranked.flatMap((r) => r.sources)];
-  const last = 138;
+  const last = 139;
   const ids = links.map((link) => Number(link.split("/").at(-1))).filter((n) => n <= last);
   const other = [23, 42, 55, 61, 66, 67, 68, 71, 75, 105, 109, 122, 130];
   assert.deepEqual(ids.sort((a, b) => a - b), Array.from({ length: last }, (_, i) => i + 1).filter((i) => !other.includes(i)));
