@@ -538,7 +538,35 @@ test("Tunc CLI replaces two jobs and scores the two searches in one Caffe trial 
   for (const n of [73, 98]) assert.ok(html.includes(`<tr id="run-${n}">`));
 });
 
-test("December 28 scores include only the current submission for each model", () => {
+test("LiyanLabs keeps all Kimi K3 grades and times and omits incomplete token counts", () => {
+  const models = all.filter((b) => b.harnesses.some((h) => h.id === "liyanlabs")).map((b) => b.model);
+  assert.deepEqual(models, ["kimi-k3"]);
+  const { run, score, raw, flags } = reviewData(all, manifest).groups.flatMap((g) => g.rows).find((r) => r.run.pr.endsWith("/140"));
+  assert.deepEqual([run.model, run.version], ["kimi-k3", "0.2.0"]);
+  assert.deepEqual([raw, score.successful, score.scored, score.priced, flags.length], [90, 90, 100, 97, 0]);
+  assert.deepEqual(run.incompleteUsage, [
+    "00f19b4a-d971-4a00-b0f9-fbbecce64c41", "6c0060cb-aa49-4175-9d3d-e551787ed49f", "f0ab9d04-d80d-49a4-af0b-6c383593e08c",
+  ]);
+  const at = Object.fromEntries(TRIAL_FIELDS.map((field, i) => [field, i]));
+  const rows = data.trials.filter((t) => t[at.harness] === score.order);
+  const passes = { "dna-insert": 2, "model-extraction-relu-logits": 3, "pytorch-model-cli": 1, "video-processing": 0 };
+  for (const [i, task] of data.tasks.entries()) {
+    const trials = rows.filter((t) => t[at.task] === i);
+    assert.deepEqual(trials.map((t) => t[at.attempt]), [1, 2, 3, 4], task);
+    assert.equal(trials.filter((t) => t[at.outcome] === PASS).length, passes[task] ?? 4, task);
+    assert.ok(trials.some((t) => t[at.cost_usd] !== null), task);
+  }
+  const missing = rows.filter((t) => t[at.cost_usd] === null);
+  assert.deepEqual(missing.map((t) => [data.tasks[t[at.task]], t[at.attempt]]),
+    [["model-extraction-relu-logits", 2], ["video-processing", 1], ["video-processing", 2]]);
+  assert.ok(missing.every((t) => t[at.input_tokens] === null && t[at.cached_tokens] === null && t[at.run_seconds] > 0));
+  const sum = (field) => rows.reduce((total, t) => total + t[at[field]], 0);
+  assert.deepEqual([sum("input_tokens"), sum("cached_tokens"), sum("run_seconds"), sum("cost_usd").toFixed(4)],
+    [22762437, 20285440, 43091, "29.4938"]);
+  assert.equal(score.cost_per_pass.toFixed(4), "0.3556");
+});
+
+test("December 29 scores include only the current submission for each model", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const current = Object.fromEntries(groups.flatMap((g) => g.rows).filter((r) => +r.run.pr.split("/").at(-1) > 75)
     .map((r) => [r.run.pr.split("/").at(-1), [r.score.successful, r.score.scored]]));
@@ -552,6 +580,7 @@ test("December 28 scores include only the current submission for each model", ()
     112: [98, 100], 115: [22, 25], 119: [24, 25], 120: [91, 100],
     123: [95, 100], 124: [85, 100], 125: [94, 100], 126: [92, 100], 127: [90, 100], 128: [93, 100], 129: [70, 100],
     131: [93, 100], 132: [95, 100], 134: [89, 100], 135: [90, 100], 136: [95, 100], 137: [98, 100], 138: [89, 100], 139: [92, 100],
+    140: [90, 100],
   });
   for (const [status, ids] of Object.entries({
     Superseded: [33, 40, 54, 56, 73, 86, 87, 88, 89, 96, 98, 103, 116, 117, 118], Withdrawn: [65, 77], Closed: [101, 113, 121],
@@ -564,11 +593,11 @@ test("December 28 scores include only the current submission for each model", ()
   assert.equal(reviewHTML(all, manifest, "../").match(/Second model/g)?.length, 3);
 });
 
-test("review accounts for every submission through #139 once, matching per-model verifier and adjusted counts", () => {
+test("review accounts for every submission through #140 once, matching per-model verifier and adjusted counts", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const rows = groups.flatMap((g) => g.rows);
   const links = [...rows.map((r) => r.run.pr), ...unranked.flatMap((r) => r.sources)];
-  const last = 139;
+  const last = 140;
   const ids = links.map((link) => Number(link.split("/").at(-1))).filter((n) => n <= last);
   const other = [23, 42, 55, 61, 66, 67, 68, 71, 75, 105, 109, 122, 130];
   assert.deepEqual(ids.sort((a, b) => a - b), Array.from({ length: last }, (_, i) => i + 1).filter((i) => !other.includes(i)));
