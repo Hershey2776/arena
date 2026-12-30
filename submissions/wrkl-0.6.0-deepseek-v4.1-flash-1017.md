@@ -1,6 +1,6 @@
-# wrkl 0.6.0 on DeepSeek-V4.1-Flash-1017
+# Workloom wrkl 0.6.0 on DeepSeek-V4.1-Flash-1017
 
-- Harness name: wrkl
+- Harness name: Workloom wrkl
 - Version: 0.6.0 (wrkl-exec commit 7744266)
 - Model: DeepSeek-V4.1-Flash-1017
 - Public dashboard link: https://hub.harborframework.com/jobs/0394f1ae-7d2a-4ad3-99cc-ec0505f7646f
