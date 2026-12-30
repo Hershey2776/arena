@@ -4,7 +4,7 @@
 - Version: 0.6.0 (wrkl-exec commit 7744266)
 - Model: DeepSeek-V4.1-Flash-1017
 - Public dashboard link: https://hub.harborframework.com/jobs/0394f1ae-7d2a-4ad3-99cc-ec0505f7646f
-- Harness logo (optional): https://wrkl.dev/logo.svg
+- Harness logo (optional): https://wrkl.dev/assets/apple-touch-icon.png
 - X account (optional): @useworkloom
 
 ## Notes
@@ -21,4 +21,4 @@
 - **Dynamic timeout & wrap-up notice:** Reads each task's published `[agent].timeout_sec` from `task.toml`, clamps individual `bash` timeouts against remaining budget, and emits a single wrap-up reminder near the end of the wall-clock or step budget so in-progress work is written and verified on disk.
 - **Pre-finish verification gate:** Tracks file mutations vs verification commands; if the agent tries to finish after mutating files without running a verification command (excluding read-only listings like `ls`/`cat`/`head`/`tail`), the harness asks once to verify deliverables on disk before ending.
 - **Multimodal compaction:** Compacts older base64 images out of conversation history when payload size grows, and appends a general note suggesting contact sheets after 6 individual `view_image` calls.
-- **Open source:** `wrkl` is open-source (MIT) at https://github.com/useworkloom/wrkl (homepage https://wrkl.dev).
+- **Open source:** `wrkl` is open-source (MIT) by Workloom (https://useworkloom.com) at https://github.com/useworkloom/wrkl (homepage https://wrkl.dev).
